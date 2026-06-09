@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickPass Content Calendar</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --teal: #008080;
+  --teal-dark: #006666;
+  --teal-light: #80C0C0;
+  --teal-pale: #e8f4f4;
+  --charcoal: #413D42;
+  --white: #ffffff;
+  --grey-bg: #f4f5f7;
+  --grey-border: #e0e0e0;
+  --amber: #fff3cd;
+  --green: #d4edda;
+  --green-dark: #1a7a3a;
+  --pillar-compliance-bg: #e8f4f8; --pillar-compliance-fg: #0d6a7a;
+  --pillar-guest-bg: #fff8e7; --pillar-guest-fg: #7a5000;
+  --pillar-operator-bg: #eef7ee; --pillar-operator-fg: #1a5c1a;
+}
+body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--grey-bg); color: var(--charcoal); min-height: 100vh; }
+
+/* ── Top bar ── */
+.topbar { background: var(--teal); color: var(--white); padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,128,128,0.3); }
+.topbar-brand { display: flex; align-items: center; gap: 10px; }
+.topbar-brand .logo-dot { font-size: 22px; font-weight: 900; letter-spacing: -1px; }
+.topbar-brand .label { font-size: 13px; opacity: 0.7; }
+.topbar-right { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: 0.8; }
+.topbar-right span { background: rgba(255,255,255,0.15); border-radius: 20px; padding: 3px 10px; }
+
+/* ── Week tabs ── */
+.week-tabs { background: var(--white); border-bottom: 2px solid var(--grey-border); padding: 0 24px; display: flex; gap: 4px; }
+.week-tab { padding: 14px 20px; font-size: 13px; font-weight: 700; color: #888; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.2s; white-space: nowrap; }
+.week-tab:hover { color: var(--teal); }
+.week-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+/* ── Week content ── */
+.week-content { display: none; padding: 24px; }
+.week-content.active { display: block; }
+.week-header { margin-bottom: 20px; }
+.week-header h2 { font-size: 18px; color: var(--charcoal); font-weight: 800; }
+.week-header p { font-size: 13px; color: #666; margin-top: 4px; }
+
+/* ── Posts grid ── */
+.posts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+@media (max-width: 1100px) { .posts-grid { grid-template-columns: 1fr; } }
+
+/* ── Post card ── */
+.post-card { background: var(--white); border-radius: 14px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
+.post-card-header { padding: 14px 16px 10px; border-bottom: 1px solid var(--grey-border); }
+.card-top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.day-date { font-size: 13px; font-weight: 800; color: var(--charcoal); }
+.day-date span { font-weight: 400; color: #888; font-size: 12px; }
+.status-badge { font-size: 10px; font-weight: 700; border-radius: 20px; padding: 3px 10px; cursor: pointer; transition: all 0.2s; }
+.status-Draft { background: var(--amber); color: #856404; }
+.status-Approved { background: var(--green); color: var(--green-dark); }
+.status-Posted { background: #d0e8ff; color: #004080; }
+.card-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 10px; font-weight: 700; border-radius: 20px; padding: 2px 8px; }
+.tag-format { background: #f0f0ff; color: #4040aa; }
+.tag-pillar-compliance { background: var(--pillar-compliance-bg); color: var(--pillar-compliance-fg); }
+.tag-pillar-guest { background: var(--pillar-guest-bg); color: var(--pillar-guest-fg); }
+.tag-pillar-operator { background: var(--pillar-operator-bg); color: var(--pillar-operator-fg); }
+
+/* ── Visual preview area ── */
+.visual-preview { background: var(--teal); position: relative; min-height: 220px; display: flex; flex-direction: column; }
+
+/* Image preview */
+.preview-image { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; min-height: 220px; }
+.preview-image .img-copy { font-size: 18px; font-weight: 800; color: var(--white); line-height: 1.3; white-space: pre-line; }
+.preview-image .img-screen { margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.65); background: rgba(0,0,0,0.2); border-radius: 6px; padding: 6px 10px; max-width: 100%; text-align: left; }
+
+/* Carousel preview */
+.carousel-wrap { flex: 1; display: flex; flex-direction: column; }
+.carousel-slides { flex: 1; position: relative; min-height: 200px; overflow: hidden; }
+.c-slide { display: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; padding: 20px; }
+.c-slide.active { display: flex; flex-direction: column; }
+
+.c-slide-cover { align-items: center; justify-content: center; text-align: center; background: var(--teal); }
+.c-slide-cover .c-num { font-size: 10px; color: rgba(255,255,255,0.5); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.c-slide-cover h4 { font-size: 16px; font-weight: 800; color: var(--white); white-space: pre-line; line-height: 1.3; }
+.c-slide-cover .c-sub { font-size: 11px; color: rgba(255,255,255,0.7); margin-top: 6px; }
+
+.c-slide-content { background: var(--white); flex-direction: column; gap: 8px; }
+.c-slide-content .c-num-dark { font-size: 10px; color: var(--teal); letter-spacing: 2px; text-transform: uppercase; font-weight: 700; }
+.c-slide-content .c-title { font-size: 14px; font-weight: 800; color: var(--charcoal); line-height: 1.3; }
+.c-screen-box { background: var(--teal-pale); border: 1.5px solid var(--teal-light); border-radius: 8px; padding: 10px 12px; }
+.c-screen-label { font-size: 9px; color: var(--teal); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+.c-screen-text { font-size: 11px; color: var(--charcoal); line-height: 1.4; }
+.c-copy-tag { background: var(--charcoal); color: var(--white); border-radius: 6px; padding: 6px 10px; font-size: 11px; font-style: italic; white-space: pre-line; }
+.c-copy-label { font-size: 9px; color: rgba(255,255,255,0.5); margin-bottom: 2px; font-style: normal; }
+
+.c-slide-cta { background: var(--charcoal); align-items: center; justify-content: center; text-align: center; }
+.c-slide-cta h4 { font-size: 15px; font-weight: 800; color: var(--white); white-space: pre-line; line-height: 1.3; margin-bottom: 12px; }
+.c-slide-cta a { background: var(--teal); color: var(--white); border-radius: 8px; padding: 8px 18px; font-size: 12px; font-weight: 700; text-decoration: none; display: inline-block; }
+.c-slide-cta .c-num { font-size: 10px; color: rgba(255,255,255,0.4); margin-bottom: 8px; letter-spacing: 2px; }
+
+.carousel-nav { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(0,0,0,0.15); }
+.carousel-nav button { background: rgba(255,255,255,0.25); color: var(--white); border: none; border-radius: 5px; padding: 4px 12px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.carousel-nav button:hover { background: rgba(255,255,255,0.4); }
+.carousel-nav button:disabled { opacity: 0.3; cursor: default; }
+.c-dots { display: flex; gap: 5px; }
+.c-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.4); cursor: pointer; transition: background 0.2s; }
+.c-dot.active { background: var(--white); }
+
+/* Reel preview */
+.reel-wrap { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-height: 220px; }
+.reel-label { font-size: 10px; color: rgba(255,255,255,0.6); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+.reel-frames { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 190px; }
+.reel-frame { background: rgba(0,0,0,0.2); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; }
+.reel-frame-num { font-size: 10px; font-weight: 800; color: var(--teal-light); min-width: 20px; }
+.reel-frame-body { flex: 1; }
+.reel-frame-label { font-size: 10px; color: rgba(255,255,255,0.5); margin-bottom: 2px; }
+.reel-frame-screen { font-size: 11px; color: rgba(255,255,255,0.8); line-height: 1.3; margin-bottom: 3px; }
+.reel-frame-copy { font-size: 11px; color: var(--white); font-weight: 700; font-style: italic; }
+
+/* ── Caption tabs ── */
+.caption-area { padding: 0; border-top: 1px solid var(--grey-border); flex: 1; display: flex; flex-direction: column; }
+.cap-tabs { display: flex; border-bottom: 1px solid var(--grey-border); }
+.cap-tab { flex: 1; padding: 9px 0; text-align: center; font-size: 11px; font-weight: 700; color: #888; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+.cap-tab:hover { color: var(--teal); }
+.cap-tab.active { color: var(--teal); border-bottom-color: var(--teal); background: var(--teal-pale); }
+.cap-body { flex: 1; padding: 14px 14px 12px; font-size: 11.5px; line-height: 1.7; color: var(--charcoal); white-space: pre-wrap; display: none; max-height: 260px; overflow-y: auto; }
+.cap-body.active { display: block; }
+.cap-body .hashtags { color: var(--teal); }
+.cap-body .keywords { color: #888; font-size: 11px; }
+
+/* ── Card footer ── */
+.card-footer { padding: 10px 14px; border-top: 1px solid var(--grey-border); display: flex; gap: 6px; justify-content: flex-end; }
+.btn-approve { background: var(--teal); color: var(--white); border: none; border-radius: 6px; padding: 6px 14px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.btn-approve:hover { background: var(--teal-dark); }
+.btn-posted { background: #004080; color: var(--white); border: none; border-radius: 6px; padding: 6px 14px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.btn-posted:hover { background: #002a5e; }
+.btn-reset { background: var(--grey-border); color: #666; border: none; border-radius: 6px; padding: 6px 10px; font-size: 11px; cursor: pointer; }
+
+/* ── Progress bar ── */
+.week-progress { margin-bottom: 20px; background: var(--white); border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; gap: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.progress-label { font-size: 12px; font-weight: 700; color: #666; white-space: nowrap; }
+.progress-bar-wrap { flex: 1; background: var(--grey-border); border-radius: 10px; height: 8px; overflow: hidden; }
+.progress-bar { background: var(--teal); height: 100%; border-radius: 10px; transition: width 0.4s; }
+.progress-text { font-size: 12px; color: var(--teal); font-weight: 700; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="logo-dot">mr.alfred</span>
+    <span class="label">/ QuickPass Content Calendar</span>
+  </div>
+  <div class="topbar-right">
+    <span id="last-updated">Updated: Jun 2026</span>
+    <span>4 weeks · 12 posts</span>
+  </div>
+</div>
+
+<div class="week-tabs" id="week-tabs">
+  <div class="week-tab active" onclick="showWeek(1)">Week 1 — 10–16 Jun</div>
+  <div class="week-tab" onclick="showWeek(2)">Week 2 — 17–23 Jun</div>
+  <div class="week-tab" onclick="showWeek(3)">Week 3 — 24–30 Jun</div>
+  <div class="week-tab" onclick="showWeek(4)">Week 4 — 1–7 Jul</div>
+</div>
+
+<div id="weeks-container"></div>
+
+<script>
+const POSTS = [
+  {
+    "id": "w1-wed",
+    "week": 1,
+    "day": "Wednesday",
+    "date": "10 Jun 2026",
+    "pillar": "DET Compliance & Guest Registration",
+    "format": "Single Image",
+    "status": "Draft",
+    "visual": {
+      "type": "image",
+      "screen": "Operator dashboard — DET submission status column showing multiple bookings marked 'Submitted' in green",
+      "scene": "Dashboard full-bleed, bold text overlay at top",
+      "copy": "Every guest. Every check-in.\nAutomatically submitted to DET."
+    },
+    "linkedin": "Dubai holiday home operators are required to submit every guest's ID or passport to the DET HH Portal on the day of check-in. Most are still doing it manually.\n\nThe current process for most operators:\n→ Request guest ID via WhatsApp or email\n→ Wait for the guest to respond\n→ Manually enter all data into the DET HH Portal\n→ Do this for every booking, every check-in day\n\nAt 5 units, it's annoying. At 50 units, it's a full-time job — and one missed submission means a fine from DET.\n\nQuickPass is directly integrated with the DET HH Portal. Guest data is collected digitally, verified automatically, and submitted to the portal on the day of check-in. No manual entry. No compliance gaps.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #DETCompliance #GuestRegistration #HolidayHomeCompliance",
+    "instagram": "Dubai holiday home operators must submit guest ID to the DET HH Portal on check-in day. ⚠️\n\nMost are still doing it via WhatsApp and manual data entry. Miss one submission — face a DET fine.\n\nQuickPass is directly integrated with the DET HH Portal. Guest data collected, verified, and submitted automatically. ✅\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, property manager, STR, PropTech, contactless check-in, digital check-in, guest registration, holiday home operator, DET HH portal, rental management, Airbnb host, hospitality tech, automation tools, short term rental software, property management Dubai, DET submission"
+  },
+  {
+    "id": "w1-fri",
+    "week": 1,
+    "day": "Friday",
+    "date": "12 Jun 2026",
+    "pillar": "Guest Check-In Experience",
+    "format": "Carousel",
+    "status": "Draft",
+    "visual": {
+      "type": "carousel",
+      "slides": [
+        {
+          "title": "Your Guest's Check-In Journey with QuickPass",
+          "subtitle": "5 steps · Fully digital · Completed before arrival",
+          "type": "cover"
+        },
+        {
+          "title": "Step 1 — Check-in link sent instantly",
+          "screen": "Mobile — check-in link landing screen",
+          "copy": "Booking confirmed. Check-in link sent. Instantly.",
+          "type": "content"
+        },
+        {
+          "title": "Step 2 — Face scan",
+          "screen": "Mobile — face scan screen: liveness check + face-match against ID photo running simultaneously",
+          "copy": "Liveness check. Face matched to ID. In seconds.",
+          "type": "content"
+        },
+        {
+          "title": "Step 3 — ID upload + OCR",
+          "screen": "Mobile — OCR confirmation screen: auto-filled fields (name, nationality, DOB, document number)",
+          "copy": "Scan. Upload. OCR reads it all. No typing.",
+          "type": "content"
+        },
+        {
+          "title": "Step 4 — Check-in complete",
+          "screen": "Mobile — completion confirmation screen showing all steps verified",
+          "copy": "Done. Days before they arrive.",
+          "type": "content"
+        },
+        {
+          "title": "Give your guests this experience.",
+          "cta": "Book a Demo →",
+          "url": "https://quick-pass.ae/book-a-demo/",
+          "type": "cta"
+        }
+      ]
+    },
+    "linkedin": "Here's exactly what your guest experiences when they check in with QuickPass.\n\nFrom the moment they complete their booking to the moment they walk through your door — it's fully digital, takes minutes, and can be done days before arrival.\n\nSwipe through the 5 steps your guests go through — and notice what's missing: no WhatsApp messages, no document chasing, no phone calls.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #GuestExperience #ContactlessCheckIn #DigitalCheckIn #GuestJourney",
+    "instagram": "What your guest's check-in looks like with QuickPass. 📱\n\n5 steps. Done in minutes. Completed before they even pack their bags. Swipe →\n\nNo WhatsApp. No chasing. No calls. Just a clean digital flow. ✅\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management"
+  },
+  {
+    "id": "w1-mon",
+    "week": 1,
+    "day": "Monday",
+    "date": "15 Jun 2026",
+    "pillar": "Operator Dashboard & Control",
+    "format": "Reel",
+    "status": "Draft",
+    "visual": {
+      "type": "reel",
+      "frames": [
+        {
+          "label": "Opening frame",
+          "screen": "Dashboard — full portfolio view with all properties listed",
+          "copy": "One click. DET done."
+        },
+        {
+          "label": "Scene 1",
+          "screen": "Dashboard — incoming guest submissions with face scan thumbnails, ID copies, auto-extracted data visible",
+          "copy": "Every submission in one place."
+        },
+        {
+          "label": "Scene 2",
+          "screen": "Dashboard — operator clicks 'Approve' on a submission, status updates to green 'Submitted'",
+          "copy": "Approve. Done. Submitted to DET."
+        },
+        {
+          "label": "Closing frame",
+          "screen": "QuickPass logo on teal background",
+          "copy": "QuickPass. Built for Dubai holiday home operators."
+        }
+      ]
+    },
+    "linkedin": "This is what managing DET compliance for 50 holiday homes looks like with QuickPass.\n\nEvery guest submission comes into the QuickPass dashboard the moment the guest completes their check-in flow. Face scan, ID, OCR-extracted data — all in one place. The operator reviews, approves or rejects.\n\nApproved? It goes straight to the DET HH Portal on the day of check-in. Automatically.\n\nOne dashboard. Full portfolio visibility. Zero manual portal entries.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #OperationalEfficiency #Automation #DETCompliance #PropertyManager",
+    "instagram": "50 holiday homes. One dashboard. Zero manual DET submissions. 🏠\n\nEvery guest submission lands in QuickPass — face scan, ID, auto-extracted data. Review and approve with one click. Done. ✅\n\nThis is what DET compliance looks like at scale.\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management, automation tools"
+  },
+  {
+    "id": "w2-wed",
+    "week": 2,
+    "day": "Wednesday",
+    "date": "17 Jun 2026",
+    "pillar": "Guest Check-In Experience",
+    "format": "Single Image",
+    "status": "Draft",
+    "visual": {
+      "type": "image",
+      "screen": "Mobile — OCR confirmation screen showing auto-filled guest details extracted from passport",
+      "scene": "Phone mockup centred on neutral background",
+      "copy": "Scan. Upload. Done.\nNo typing required."
+    },
+    "linkedin": "Your guest just confirmed their booking. Here's what happens next with QuickPass.\n\nWithin seconds, they receive a unique digital check-in link — automatically, regardless of which platform they booked on.\n\nThey open it on their phone. They scan their face. QuickPass runs a liveness check and matches it against their ID photo in real time. They upload their passport or Emirates ID. OCR reads it automatically — no typing required. Done.\n\nThe whole process takes a few minutes. It can be completed days before they arrive. And by the time they walk through your door, their DET registration is already approved and ready for submission.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #ContactlessCheckIn #DigitalCheckIn #GuestRegistration #IDVerification",
+    "instagram": "Guest confirms booking. QuickPass sends the check-in link. Instantly. 📲\n\nGuest scans face. Uploads ID. OCR reads everything automatically. Done in minutes — days before arrival. 🪪\n\nBy check-in day, their DET registration is already approved and ready. No WhatsApp. No calls. No paperwork.\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management"
+  },
+  {
+    "id": "w2-fri",
+    "week": 2,
+    "day": "Friday",
+    "date": "19 Jun 2026",
+    "pillar": "Operator Dashboard & Control",
+    "format": "Carousel",
+    "status": "Draft",
+    "visual": {
+      "type": "carousel",
+      "slides": [
+        {
+          "title": "Inside the QuickPass Operator Dashboard",
+          "subtitle": "Everything you need to manage DET compliance across your portfolio",
+          "type": "cover"
+        },
+        {
+          "title": "Portfolio overview",
+          "screen": "Dashboard — full portfolio view with guest submission status per booking (pending/approved/submitted)",
+          "copy": "Every property. Every booking. One view.",
+          "type": "content"
+        },
+        {
+          "title": "Submission detail",
+          "screen": "Dashboard — single booking: face scan thumbnail, ID document copy, OCR-extracted fields side by side",
+          "copy": "Face scan. ID. Auto-extracted data.\nAll in one place.",
+          "type": "content"
+        },
+        {
+          "title": "Approve or correct",
+          "screen": "Dashboard — approve/reject buttons with editable fields for corrections",
+          "copy": "Approve with one click.\nOr fix it yourself.",
+          "type": "content"
+        },
+        {
+          "title": "See it in action.",
+          "cta": "Book a Demo →",
+          "url": "https://quick-pass.ae/book-a-demo/",
+          "type": "cta"
+        }
+      ]
+    },
+    "linkedin": "What does the QuickPass operator dashboard actually show you?\n\nEvery guest submission — face scan, ID document, auto-extracted data, and DET submission status — in one place. For every property. Across every booking channel.\n\nSwipe through to see exactly how operators review, approve, and manage DET compliance from a single screen.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #OperationalEfficiency #DETCompliance #GuestRegistration #PropertyManager",
+    "instagram": "The QuickPass dashboard: everything you need to manage DET compliance across your entire portfolio. 👇\n\nFace scans. ID documents. OCR data. Approve or reject. All in one place. Swipe →\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management, automation tools, short term rental software"
+  },
+  {
+    "id": "w2-mon",
+    "week": 2,
+    "day": "Monday",
+    "date": "22 Jun 2026",
+    "pillar": "DET Compliance & Guest Registration",
+    "format": "Reel",
+    "status": "Draft",
+    "visual": {
+      "type": "reel",
+      "frames": [
+        {
+          "label": "Before — Opening",
+          "screen": "WhatsApp conversation: operator requesting ID, guest slow to respond",
+          "copy": "Still doing DET compliance like this?"
+        },
+        {
+          "label": "Before — Manual entry",
+          "screen": "DET HH Portal: operator manually typing guest details",
+          "copy": "Manual entry. Every booking. Every day."
+        },
+        {
+          "label": "After — QuickPass flow",
+          "screen": "Mobile: guest face scan + ID upload completing in seconds",
+          "copy": "Guest scans face. Uploads ID. Done."
+        },
+        {
+          "label": "After — Auto-submit",
+          "screen": "Dashboard: DET submission status flipping to green automatically",
+          "copy": "Submitted to DET. Automatically."
+        },
+        {
+          "label": "Closing",
+          "screen": "QuickPass logo",
+          "copy": "There's a better way. QuickPass."
+        }
+      ]
+    },
+    "linkedin": "DET compliance for Dubai holiday homes: before and after QuickPass.\n\nBefore:\n→ Message guest on WhatsApp requesting ID or passport\n→ Follow up if they don't respond\n→ Receive document, screenshot, or blurry photo\n→ Manually enter all data into the DET HH Portal\n→ Do this on check-in day, for every booking\n\nAfter:\n→ Guest books → check-in link sent automatically\n→ Guest scans face, uploads ID, OCR extracts all data\n→ Operator approves in the dashboard\n→ Data submitted to DET HH Portal automatically on check-in day\n\nSame compliance outcome. A fraction of the effort.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #DETCompliance #GuestRegistration #DigitalCheckIn #Automation",
+    "instagram": "DET compliance for Dubai holiday homes. Before vs. After QuickPass. 👇\n\nBefore: WhatsApp, manual entry, chase guest, hope nothing's missing. ❌\n\nAfter: Link sent at booking, face scan, OCR reads the ID, operator approves, DET portal updated automatically. ✅\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management"
+  },
+  {
+    "id": "w3-wed",
+    "week": 3,
+    "day": "Wednesday",
+    "date": "24 Jun 2026",
+    "pillar": "Operator Dashboard & Control",
+    "format": "Single Image",
+    "status": "Draft",
+    "visual": {
+      "type": "image",
+      "screen": "Dashboard — single booking detail with approve/reject options and editable correction fields highlighted",
+      "scene": "Dashboard full-bleed with callout annotations on approve, reject, and edit options",
+      "copy": "Full control.\nClean process."
+    },
+    "linkedin": "What happens when a guest's submission needs a correction?\n\nWith QuickPass, operators have two options: reject the submission and notify the guest to resubmit, or make the correction directly in the dashboard without the guest needing to do anything again.\n\nEither way, everything stays inside QuickPass. No WhatsApp. No email threads. No back-and-forth outside the platform.\n\nOnce the data is correct and approved, it goes to the DET HH Portal on check-in day — automatically.\n\nFull control. Clean process.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #OperationalEfficiency #DETCompliance #GuestRegistration #PropertyManager",
+    "instagram": "Guest submission needs a correction? No problem. 🛠️\n\nIn QuickPass, you can reject and ask the guest to resubmit — or fix it yourself directly in the dashboard.\n\nEither way, once it's approved, it goes straight to the DET HH Portal on check-in day. Automatically. ✅\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, property manager, STR, PropTech, hospitality tech, digital check-in, guest registration, holiday home operator, DET HH portal, rental management, automation tools, short term rental software, property management Dubai, DET submission, face scan check-in"
+  },
+  {
+    "id": "w3-fri",
+    "week": 3,
+    "day": "Friday",
+    "date": "26 Jun 2026",
+    "pillar": "DET Compliance & Guest Registration",
+    "format": "Carousel",
+    "status": "Draft",
+    "visual": {
+      "type": "carousel",
+      "slides": [
+        {
+          "title": "Every Stay Scenario.\nHandled Automatically.",
+          "subtitle": "Check-in · Extensions · Early checkouts",
+          "type": "cover"
+        },
+        {
+          "title": "Standard check-in",
+          "screen": "Dashboard — guest submission approved, DET submission status showing 'Submitted'",
+          "copy": "Approved. Submitted to DET. Done.",
+          "type": "content"
+        },
+        {
+          "title": "Stay extension",
+          "screen": "Dashboard — stay extension request with updated check-out date field and DET sync status",
+          "copy": "Guest extends stay.\nDET HH Portal updated automatically.",
+          "type": "content"
+        },
+        {
+          "title": "Early checkout",
+          "screen": "Dashboard — early checkout with updated date and DET HH Portal confirmation",
+          "copy": "Guest leaves early.\nPortal updated. No manual login.",
+          "type": "content"
+        },
+        {
+          "title": "Every change. Every stay.\nAlways compliant.",
+          "cta": "Book a Demo →",
+          "url": "https://quick-pass.ae/book-a-demo/",
+          "type": "cta"
+        }
+      ]
+    },
+    "linkedin": "Stay extension. Early checkout. Mid-stay change. Here's how QuickPass handles every scenario.\n\nMost operators don't think about what happens after the initial DET submission — but the portal needs to reflect any changes to the guest's stay dates too.\n\nManaging this manually on top of everything else is where operators slip up. QuickPass handles every scenario automatically.\n\nSwipe through to see how.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #DETCompliance #GuestRegistration #HolidayHomeCompliance #StayManagement",
+    "instagram": "Guest extending their stay? Leaving early? DET HH Portal needs to know. 📋\n\nQuickPass handles stay extensions and early checkouts automatically — dates updated in the portal without manual intervention. Swipe →\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, property manager, STR, PropTech, hospitality tech, digital check-in, guest registration, holiday home operator, DET HH portal, rental management, automation tools, stay extension, early checkout, DET submission, short term rental software"
+  },
+  {
+    "id": "w3-mon",
+    "week": 3,
+    "day": "Monday",
+    "date": "29 Jun 2026",
+    "pillar": "Guest Check-In Experience",
+    "format": "Reel",
+    "status": "Draft",
+    "visual": {
+      "type": "reel",
+      "frames": [
+        {
+          "label": "Opening",
+          "screen": "Mobile — face scan screen, camera framing guest's face",
+          "copy": "Face scan. ID upload. OCR does the rest."
+        },
+        {
+          "label": "Scene 1",
+          "screen": "Mobile — liveness indicator and face-match confirmation ticking green",
+          "copy": "Liveness check. Face matched to ID."
+        },
+        {
+          "label": "Scene 2",
+          "screen": "Mobile — passport being held up, OCR reading fields in real time",
+          "copy": "OCR reads the document. Instantly."
+        },
+        {
+          "label": "Scene 3",
+          "screen": "Mobile — auto-filled confirmation screen with all guest details populated",
+          "copy": "All details filled. Automatically."
+        },
+        {
+          "label": "Closing",
+          "screen": "Mobile — check-in complete screen",
+          "copy": "QuickPass. Check-in done before they arrive."
+        }
+      ]
+    },
+    "linkedin": "The face scan is the part guests remember.\n\nWhen a guest opens their QuickPass check-in link, the first thing they do is scan their face. In one step, QuickPass runs a liveness check — confirming they're a real, present person — and matches their face against the ID they're about to upload.\n\nThen they upload their passport or Emirates ID. OCR reads it instantly. All their details are filled in automatically. They confirm, hit submit, and they're done.\n\nFor the guest, it takes minutes. For the operator, it means verified, accurate data — ready for DET submission.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #ContactlessCheckIn #DigitalCheckIn #IDVerification #GuestRegistration",
+    "instagram": "Scan face. Upload ID. OCR does the rest. ✅\n\nQuickPass checks liveness, matches the face to the ID, and auto-fills all guest details — in minutes, from any device, days before arrival. 📱\n\nVerified data. Ready for DET. No typing. No chasing.\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management"
+  },
+  {
+    "id": "w4-wed",
+    "week": 4,
+    "day": "Wednesday",
+    "date": "01 Jul 2026",
+    "pillar": "DET Compliance & Guest Registration",
+    "format": "Single Image",
+    "status": "Draft",
+    "visual": {
+      "type": "image",
+      "screen": "Dashboard — today's check-ins: multiple bookings all showing green 'Submitted to DET' status with timestamp",
+      "scene": "Dashboard full-bleed, stat callout showing number of submissions completed",
+      "copy": "Every booking.\nEvery check-in.\nDET done."
+    },
+    "linkedin": "Every holiday home booking in Dubai requires a DET submission. For operators managing 20+ units, that's a lot of manual work — every single day.\n\nThe DET HH Portal requires guest name, nationality, passport or Emirates ID number, and stay dates. Submitted on the day of check-in. For every guest. Every stay.\n\nQuickPass collects all of this directly from the guest — digitally, in advance — and submits it automatically to the DET HH Portal on check-in day.\n\nThe operator's only job: review and approve. QuickPass handles the rest.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #DETCompliance #GuestRegistration #HolidayHomeCompliance",
+    "instagram": "Every Dubai holiday home booking needs a DET submission. Every single one. 📋\n\nQuickPass collects guest ID digitally, the operator approves, and it submits automatically to the DET HH Portal on check-in day. 🏙️\n\nBuilt for Dubai holiday home operators.\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management, automation tools, short term rental software"
+  },
+  {
+    "id": "w4-fri",
+    "week": 4,
+    "day": "Friday",
+    "date": "03 Jul 2026",
+    "pillar": "Guest Check-In Experience",
+    "format": "Carousel",
+    "status": "Draft",
+    "visual": {
+      "type": "carousel",
+      "slides": [
+        {
+          "title": "One Check-In Flow.\nEvery Booking Channel.",
+          "subtitle": "Airbnb · Booking.com · Direct · All channels",
+          "type": "cover"
+        },
+        {
+          "title": "Booking confirmed — link sent",
+          "screen": "Mobile — check-in link landing screen with booking source indicator (Airbnb/Booking.com/Direct)",
+          "copy": "Every booking. Every channel.\nLink sent automatically.",
+          "type": "content"
+        },
+        {
+          "title": "Face scan + ID upload",
+          "screen": "Mobile — face scan in progress, works identically regardless of booking channel",
+          "copy": "Same experience.\nEvery guest. Every platform.",
+          "type": "content"
+        },
+        {
+          "title": "Approved → DET submitted",
+          "screen": "Dashboard — submissions from multiple channels all showing 'Approved' and 'Submitted to DET'",
+          "copy": "One system.\nEvery channel.\nAlways DET compliant.",
+          "type": "content"
+        },
+        {
+          "title": "Every channel. Every guest.\nFully automated.",
+          "cta": "Book a Demo →",
+          "url": "https://quick-pass.ae/book-a-demo/",
+          "type": "cta"
+        }
+      ]
+    },
+    "linkedin": "QuickPass works for every booking channel your guests use. Here's why that matters.\n\nWhether a guest books on Airbnb, Booking.com, your direct website, or anywhere else — QuickPass automatically sends them a check-in link the moment the booking is confirmed.\n\nThe operator doesn't trigger it. The platform doesn't matter. Every guest gets the same digital check-in flow: face scan, ID upload, OCR extraction, done.\n\nAnd every approved submission goes to the DET HH Portal automatically on check-in day.\n\nSwipe through to see how it works across channels.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #ContactlessCheckIn #DigitalCheckIn #AirbnbHost #DETCompliance",
+    "instagram": "Airbnb. Booking.com. Direct. It doesn't matter. 📲\n\nEvery booking triggers the QuickPass check-in link automatically. Guest scans face, uploads ID, OCR reads it, done. Swipe →\n\nOne system. Every channel. Always DET compliant. ✅\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management"
+  },
+  {
+    "id": "w4-mon",
+    "week": 4,
+    "day": "Monday",
+    "date": "06 Jul 2026",
+    "pillar": "Operator Dashboard & Control",
+    "format": "Reel",
+    "status": "Draft",
+    "visual": {
+      "type": "reel",
+      "frames": [
+        {
+          "label": "Opening",
+          "screen": "Dashboard — 50+ properties listed, all with green status",
+          "copy": "50 units. One dashboard."
+        },
+        {
+          "label": "Scene 1",
+          "screen": "Dashboard — zoom into one booking: face scan, ID, OCR data visible",
+          "copy": "Face scan verified. OCR data extracted."
+        },
+        {
+          "label": "Scene 2",
+          "screen": "Dashboard — operator clicks Approve, DET status flips to green",
+          "copy": "One click. DET portal updated."
+        },
+        {
+          "label": "Scene 3",
+          "screen": "Dashboard — stay extension date updated, DET sync confirmed",
+          "copy": "Extensions. Checkouts. Handled too."
+        },
+        {
+          "label": "Closing",
+          "screen": "QuickPass logo on teal background",
+          "copy": "QuickPass. DET compliance on autopilot."
+        }
+      ]
+    },
+    "linkedin": "What does scaling a holiday home portfolio in Dubai actually look like when DET compliance is automated?\n\nIt looks like a dashboard where every guest submission is waiting for your review — not your data entry.\n\nFace scan: verified. ID: uploaded. Data: auto-extracted by OCR. Your job: approve or reject. QuickPass's job: submit to the DET HH Portal on check-in day.\n\nStay extensions and early checkouts update the portal automatically too. No manual logins. No missed submissions.\n\nThis is what operating 50 units without a compliance team looks like.\n\n👉 Book a demo: https://quick-pass.ae/book-a-demo/\n\n#QuickPass #MrAlfred #HolidayHome #ShortTermRental #PropertyManagement #Dubai #UAE #DETDubai #DubaiHolidayHomes #PropTech #Automation #OperationalEfficiency #DETCompliance #ScaleOperations",
+    "instagram": "50 units. No compliance team. No problem. 🏠\n\nFace scan verified. ID uploaded. OCR data extracted. Operator approves. DET portal updated. All automatic. ⚡\n\nStay extensions and early checkouts? Handled too.\n\n🔗 Book a demo → link in bio\n\nQuickPass, Mr Alfred, holiday home, short term rental, Dubai, UAE, Dubai holiday homes, DET Dubai, DET compliance, Airbnb host, property manager, STR, PropTech, hospitality tech, contactless check-in, digital check-in, guest registration, face scan check-in, OCR document verification, holiday home operator, DET HH portal, rental management, automation tools"
+  }
+];
+
+const PILLAR_TAG_CLASS = {
+  "DET Compliance & Guest Registration": "tag-pillar-compliance",
+  "Guest Check-In Experience": "tag-pillar-guest",
+  "Operator Dashboard & Control": "tag-pillar-operator",
+};
+
+// Status cycle
+const STATUS_CYCLE = ["Draft","Approved","Posted"];
+
+function cycleStatus(postId) {
+  const badge = document.getElementById('status-' + postId);
+  const current = badge.dataset.status;
+  const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length];
+  badge.dataset.status = next;
+  badge.textContent = next;
+  badge.className = 'status-badge status-' + next;
+  updateProgress(badge.closest('.week-content').id.replace('week-',''));
+}
+
+function updateProgress(weekNum) {
+  const cards = document.querySelectorAll('#week-' + weekNum + ' .post-card');
+  let approved = 0;
+  cards.forEach(c => {
+    const s = c.querySelector('.status-badge').dataset.status;
+    if (s === 'Approved' || s === 'Posted') approved++;
+  });
+  const bar = document.getElementById('progress-bar-' + weekNum);
+  const text = document.getElementById('progress-text-' + weekNum);
+  if (bar) { bar.style.width = (approved/3*100) + '%'; text.textContent = approved + '/3 approved'; }
+}
+
+function showWeek(n) {
+  document.querySelectorAll('.week-tab').forEach((t,i) => t.classList.toggle('active', i === n-1));
+  document.querySelectorAll('.week-content').forEach(w => w.classList.remove('active'));
+  document.getElementById('week-' + n).classList.add('active');
+}
+
+function showCap(postId, tab) {
+  document.querySelectorAll('#cap-li-' + postId + ', #cap-ig-' + postId).forEach(e => e.classList.remove('active'));
+  document.querySelectorAll('[data-cap-tab="' + postId + '"]').forEach(t => t.classList.remove('active'));
+  document.getElementById('cap-' + tab + '-' + postId).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// Carousel state
+const carouselState = {};
+
+function getSlides(postId) {
+  return document.querySelectorAll('#carousel-' + postId + ' .c-slide');
+}
+
+function updateCarouselNav(postId) {
+  const slides = getSlides(postId);
+  const cur = carouselState[postId];
+  document.getElementById('cprev-' + postId).disabled = cur === 0;
+  document.getElementById('cnext-' + postId).disabled = cur === slides.length - 1;
+  document.querySelectorAll('#cdots-' + postId + ' .c-dot').forEach((d,i) => d.classList.toggle('active', i===cur));
+  slides.forEach((s,i) => s.classList.toggle('active', i===cur));
+}
+
+function carouselMove(postId, dir) {
+  const slides = getSlides(postId);
+  carouselState[postId] = Math.max(0, Math.min(slides.length-1, carouselState[postId]+dir));
+  updateCarouselNav(postId);
+}
+
+function carouselGo(postId, idx) {
+  carouselState[postId] = idx;
+  updateCarouselNav(postId);
+}
+
+function renderVisual(p) {
+  const v = p.visual;
+  if (v.type === 'image') {
+    return `<div class="preview-image">
+      <div class="img-copy">${v.copy}</div>
+      <div class="img-screen">📱 ${v.screen}</div>
+    </div>`;
+  }
+  if (v.type === 'carousel') {
+    carouselState[p.id] = 0;
+    const slidesHtml = v.slides.map((s, i) => {
+      if (s.type === 'cover') return `<div class="c-slide c-slide-cover ${i===0?'active':''}" >
+        <div class="c-num">${i+1} / ${v.slides.length}</div>
+        <h4>${s.title}</h4>
+        ${s.subtitle ? `<div class="c-sub">${s.subtitle}</div>` : ''}
+      </div>`;
+      if (s.type === 'content') return `<div class="c-slide c-slide-content">
+        <div class="c-num-dark">SLIDE ${i+1} / ${v.slides.length}</div>
+        <div class="c-title">${s.title}</div>
+        <div class="c-screen-box"><div class="c-screen-label">📱 Screen</div><div class="c-screen-text">${s.screen}</div></div>
+        <div class="c-copy-tag"><div class="c-copy-label">Copy on graphic:</div>${s.copy}</div>
+      </div>`;
+      if (s.type === 'cta') return `<div class="c-slide c-slide-cta">
+        <div class="c-num">${i+1} / ${v.slides.length}</div>
+        <h4>${s.title}</h4>
+        <a href="${s.url}" target="_blank">${s.cta}</a>
+      </div>`;
+    }).join('');
+    const dotsHtml = v.slides.map((_,i) => `<div class="c-dot ${i===0?'active':''}" onclick="carouselGo('${p.id}',${i})"></div>`).join('');
+    return `<div class="carousel-wrap">
+      <div class="carousel-slides" id="carousel-${p.id}">${slidesHtml}</div>
+      <div class="carousel-nav">
+        <button id="cprev-${p.id}" onclick="carouselMove('${p.id}',-1)" disabled>← Prev</button>
+        <div class="c-dots" id="cdots-${p.id}">${dotsHtml}</div>
+        <button id="cnext-${p.id}" onclick="carouselMove('${p.id}',1)">Next →</button>
+      </div>
+    </div>`;
+  }
+  if (v.type === 'reel') {
+    const framesHtml = v.frames.map((f,i) => `<div class="reel-frame">
+      <div class="reel-frame-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="reel-frame-body">
+        <div class="reel-frame-label">${f.label}</div>
+        <div class="reel-frame-screen">${f.screen}</div>
+        <div class="reel-frame-copy">"${f.copy}"</div>
+      </div>
+    </div>`).join('');
+    return `<div class="reel-wrap">
+      <div class="reel-label">🎬 Reel Storyboard</div>
+      <div class="reel-frames">${framesHtml}</div>
+    </div>`;
+  }
+  return '';
+}
+
+function renderCaption(text) {
+  // Colour hashtags and keywords differently
+  const lines = text.split('\n');
+  return lines.map(line => {
+    if (line.startsWith('#') || line.match(/^(#\w+ ?)+$/)) return `<span class="hashtags">${line}</span>`;
+    // Last line = keywords (no # symbols, comma-separated)
+    if (!line.includes('#') && line.includes(',') && line === lines[lines.length-1]) return `<span class="keywords">${line}</span>`;
+    return line;
+  }).join('\n');
+}
+
+function renderCard(p) {
+  const pillarClass = PILLAR_TAG_CLASS[p.pillar] || '';
+  return `<div class="post-card">
+    <div class="post-card-header">
+      <div class="card-top-row">
+        <div class="day-date">${p.day} <span>· ${p.date}</span></div>
+        <div class="status-badge status-${p.status}" id="status-${p.id}" data-status="${p.status}" onclick="cycleStatus('${p.id}')">${p.status}</div>
+      </div>
+      <div class="card-tags">
+        <span class="tag tag-format">${p.format}</span>
+        <span class="tag ${pillarClass}">${p.pillar}</span>
+      </div>
+    </div>
+    <div class="visual-preview">${renderVisual(p)}</div>
+    <div class="caption-area">
+      <div class="cap-tabs">
+        <div class="cap-tab active" data-cap-tab="${p.id}" onclick="showCap('${p.id}','li')">LinkedIn</div>
+        <div class="cap-tab" data-cap-tab="${p.id}" onclick="showCap('${p.id}','ig')">Instagram</div>
+      </div>
+      <div class="cap-body active" id="cap-li-${p.id}">${renderCaption(p.linkedin)}</div>
+      <div class="cap-body" id="cap-ig-${p.id}">${renderCaption(p.instagram)}</div>
+    </div>
+  </div>`;
+}
+
+function renderWeeks() {
+  const container = document.getElementById('weeks-container');
+  const weeks = [1,2,3,4];
+  container.innerHTML = weeks.map(w => {
+    const weekPosts = POSTS.filter(p => p.week === w);
+    const dateRange = weekPosts[0].date + ' – ' + weekPosts[weekPosts.length-1].date;
+    return `<div class="week-content ${w===1?'active':''}" id="week-${w}">
+      <div class="week-header">
+        <h2>Week ${w}</h2>
+        <p>${dateRange} · ${weekPosts.map(p=>p.pillar).join(' · ')}</p>
+      </div>
+      <div class="week-progress">
+        <div class="progress-label">Approval progress</div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar-${w}" style="width:0%"></div></div>
+        <div class="progress-text" id="progress-text-${w}">0/3 approved</div>
+      </div>
+      <div class="posts-grid">${weekPosts.map(renderCard).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+renderWeeks();
+</script>
+</body>
+</html>
